@@ -33,6 +33,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # The runner image does not ship NSIS, and package_windows.ps1 requires it.
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
       - name: Build unsigned Windows package
         shell: pwsh
         run: .\scripts\package_windows.ps1
