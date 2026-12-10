@@ -129,6 +129,12 @@ try {
         Start-Sleep -Milliseconds 500
         $process.Refresh()
         if ($process.HasExited) {
+            # The session smoke closes the app itself, sometimes between two polls. The marker
+            # is written from the window's event loop, so it proves the window came up.
+            if ($env:SNAPBACK_GUI_SESSION_SMOKE -and $process.ExitCode -eq 0 -and (Test-Path $sessionMarker)) {
+                $windowReady = $true
+                break
+            }
             throw "snapback.exe exited early with code $($process.ExitCode)."
         }
         if ($process.MainWindowTitle -like "*Snapback*") {
@@ -208,7 +214,11 @@ try {
         Write-Host "GUI session smoke passed: start/stop wrote marker for session $sessionId."
     }
 
-    Write-Host "GUI smoke passed: snapback.exe launched and exposed window '$observedWindowTitle'."
+    if ($observedWindowTitle) {
+        Write-Host "GUI smoke passed: snapback.exe launched and exposed window '$observedWindowTitle'."
+    } else {
+        Write-Host "GUI smoke passed: snapback.exe finished its session before the window was sampled."
+    }
 } finally {
     if (-not $process.HasExited) {
         Stop-Process -Id $process.Id -Force
