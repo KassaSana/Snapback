@@ -31,7 +31,11 @@ void CaptureThread::start(InputHook* hook) {
     if (running_.exchange(true, std::memory_order_acq_rel)) return;
     // A hook can return on its own. Its thread is finished but remains joinable until
     // somebody joins it; reclaim that thread before assigning a new one on restart.
-    if (hook_thread_.joinable()) hook_thread_.join();
+    if (hook_thread_.joinable()) {
+        hook_thread_.join();
+        // The old thread clears running_ as it exits, which can undo the exchange above.
+        running_.store(true, std::memory_order_release);
+    }
 
     stop_requested_.store(false, std::memory_order_release);
     // Health reports drops for the current capture run, not the lifetime of the process.

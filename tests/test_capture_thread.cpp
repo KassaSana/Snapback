@@ -123,9 +123,9 @@ bool wait_for_return(const ReturningHook& hook) {
     return false;
 }
 
-bool wait_for_capture_stop(const CaptureThread& capture) {
+bool wait_for_capture_failure(const CaptureThread& capture) {
     for (int i = 0; i < 5000; ++i) {
-        if (!capture.running()) return true;
+        if (capture.failed()) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     return false;
@@ -228,10 +228,8 @@ TEST_CASE("CaptureThread reports a hook that returns as failed") {
     CaptureThread capture;
     capture.start(&hook);
     REQUIRE(wait_for_return(hook));
-    // The hook's return flag is set before CaptureThread records the failure and publishes
-    // its stopped state. Wait for the class's public completion state, not the fake's
-    // internal implementation detail, before asserting the health contract.
-    REQUIRE(wait_for_capture_stop(capture));
+    // record_failure() clears running() before it sets failed(), so wait for failed().
+    REQUIRE(wait_for_capture_failure(capture));
 
     CHECK_FALSE(capture.running());
     CHECK(capture.failed());
